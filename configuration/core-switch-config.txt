@@ -1,0 +1,389 @@
+! ==========================================================
+! Enterprise Network - Core Switch Configuration
+! Cisco 3650 Layer 3 Switch
+! ==========================================================
+
+! Basic Switch Configuration
+configure terminal
+hostname CORE-SWITCH
+enable secret cisco123
+service password-encryption
+banner motd ^C
+==================================================
+Enterprise Network Core Switch
+Unauthorized Access Prohibited
+==================================================
+^C
+
+! Configure NTP
+ntp server 192.168.10.20
+clock timezone EST -5
+
+! Configure Logging
+logging 192.168.10.20
+logging trap warnings
+service timestamps log datetime msec
+
+! Enable IP Routing
+ip routing
+
+! Configure VLANs
+vlan 10
+ name ADMIN
+ description Administration Department
+exit
+
+vlan 20
+ name ENGINEERING
+ description Engineering Department
+exit
+
+vlan 30
+ name HR
+ description Human Resources Department
+exit
+
+vlan 99
+ name GUEST
+ description Guest Network Access
+exit
+
+vlan 100
+ name MGMT
+ description Network Management
+exit
+
+vlan 999
+ name NATIVE
+ description Native VLAN for Trunk Links
+exit
+
+! Configure Switched Virtual Interfaces (SVI)
+interface Vlan10
+ description Administration Gateway
+ ip address 192.168.10.1 255.255.255.0
+ ip helper-address 192.168.10.10
+ no shutdown
+exit
+
+interface Vlan20
+ description Engineering Gateway
+ ip address 192.168.20.1 255.255.255.0
+ ip helper-address 192.168.10.10
+ no shutdown
+exit
+
+interface Vlan30
+ description HR Gateway
+ ip address 192.168.30.1 255.255.255.0
+ ip helper-address 192.168.10.10
+ no shutdown
+exit
+
+interface Vlan99
+ description Guest Gateway
+ ip address 192.168.99.1 255.255.255.0
+ ip helper-address 192.168.10.10
+ no shutdown
+exit
+
+interface Vlan100
+ description Management Gateway
+ ip address 192.168.100.1 255.255.255.0
+ no shutdown
+exit
+
+! Configure Physical Interfaces
+interface GigabitEthernet0/1
+ description Connection to Edge Router
+ no switchport
+ ip address 192.168.100.1 255.255.255.252
+ ip ospf 1 area 0
+ no shutdown
+exit
+
+interface GigabitEthernet0/2
+ description Uplink to Administration Switch
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,999
+ spanning-tree portfast trunk
+ no shutdown
+exit
+
+interface GigabitEthernet0/3
+ description Uplink to Engineering Switch
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 20,999
+ spanning-tree portfast trunk
+ no shutdown
+exit
+
+interface GigabitEthernet0/4
+ description Uplink to HR Switch
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 30,999
+ spanning-tree portfast trunk
+ no shutdown
+exit
+
+interface GigabitEthernet0/5
+ description Uplink to Guest Switch
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 99,999
+ spanning-tree portfast trunk
+ no shutdown
+exit
+
+! Configure OSPF Routing
+router ospf 1
+ router-id 192.168.100.1
+ log-adjacency-changes
+ passive-interface default
+ no passive-interface GigabitEthernet0/1
+ network 192.168.100.0 0.0.0.3 area 0
+ network 192.168.10.0 0.0.0.255 area 0
+ network 192.168.20.0 0.0.0.255 area 0
+ network 192.168.30.0 0.0.0.255 area 0
+ network 192.168.99.0 0.0.0.255 area 0
+ network 192.168.100.0 0.0.0.255 area 0
+ area 0 authentication message-digest
+exit
+
+! Configure OSPF on interfaces
+interface GigabitEthernet0/1
+ ip ospf 1 area 0
+ ip ospf cost 10
+ ip ospf message-digest-key 1 md5 cisco123
+exit
+
+interface Vlan10
+ ip ospf 1 area 0
+ ip ospf cost 1
+exit
+
+interface Vlan20
+ ip ospf 1 area 0
+ ip ospf cost 1
+exit
+
+interface Vlan30
+ ip ospf 1 area 0
+ ip ospf cost 1
+exit
+
+interface Vlan99
+ ip ospf 1 area 0
+ ip ospf cost 1
+exit
+
+interface Vlan100
+ ip ospf 1 area 0
+ ip ospf cost 1
+exit
+
+! Configure Static Routes
+ip route 0.0.0.0 0.0.0.0 192.168.100.2
+
+! Configure Access Control Lists
+ip access-list extended ADMIN_TO_ENG
+ description Allow Admin to Engineering access
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 80
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 443
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 25
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 110
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 143
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 445
+ permit udp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 53
+ permit udp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 67
+ permit udp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 68
+ permit icmp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255
+ deny ip any any
+exit
+
+ip access-list extended ADMIN_TO_HR
+ description Allow Admin to HR access
+ permit tcp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255 eq 80
+ permit tcp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255 eq 443
+ permit tcp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255 eq 25
+ permit tcp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255 eq 3306
+ permit tcp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255 eq 1433
+ permit udp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255 eq 53
+ permit icmp 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255
+ deny ip any any
+exit
+
+ip access-list extended ENG_TO_ADMIN
+ description Allow Engineering to Admin access
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 80
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 443
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 25
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 110
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 143
+ permit udp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 53
+ permit icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255
+ deny ip any any
+exit
+
+ip access-list extended HR_TO_ADMIN
+ description Allow HR to Admin access
+ permit tcp 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 80
+ permit tcp 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 443
+ permit tcp 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 25
+ permit tcp 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 110
+ permit udp 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 53
+ permit icmp 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255
+ deny ip any any
+exit
+
+ip access-list extended GUEST_RESTRICTED
+ description Guest Network - Internet Only
+ permit tcp 192.168.99.0 0.0.0.255 any eq 80
+ permit tcp 192.168.99.0 0.0.0.255 any eq 443
+ permit udp 192.168.99.0 0.0.0.255 any eq 53
+ permit udp 192.168.99.0 0.0.0.255 any eq 67
+ permit udp 192.168.99.0 0.0.0.255 any eq 68
+ permit icmp 192.168.99.0 0.0.0.255 any
+ deny ip 192.168.99.0 0.0.0.255 192.168.10.0 0.0.0.255 log
+ deny ip 192.168.99.0 0.0.0.255 192.168.20.0 0.0.0.255 log
+ deny ip 192.168.99.0 0.0.0.255 192.168.30.0 0.0.0.255 log
+ deny ip 192.168.99.0 0.0.0.255 192.168.100.0 0.0.0.255 log
+ deny ip any any
+exit
+
+ip access-list extended INTERNET_OUT
+ description Internet Access Control
+ permit tcp 192.168.10.0 0.0.0.255 any eq 80
+ permit tcp 192.168.10.0 0.0.0.255 any eq 443
+ permit tcp 192.168.10.0 0.0.0.255 any eq 25
+ permit tcp 192.168.10.0 0.0.0.255 any eq 993
+ permit tcp 192.168.10.0 0.0.0.255 any eq 995
+ permit tcp 192.168.20.0 0.0.0.255 any eq 80
+ permit tcp 192.168.20.0 0.0.0.255 any eq 443
+ permit tcp 192.168.20.0 0.0.0.255 any eq 25
+ permit tcp 192.168.20.0 0.0.0.255 any eq 993
+ permit tcp 192.168.20.0 0.0.0.255 any eq 995
+ permit tcp 192.168.30.0 0.0.0.255 any eq 80
+ permit tcp 192.168.30.0 0.0.0.255 any eq 443
+ permit tcp 192.168.30.0 0.0.0.255 any eq 25
+ deny tcp 192.168.30.0 0.0.0.255 any eq 20
+ deny tcp 192.168.30.0 0.0.0.255 any eq 21
+ deny tcp 192.168.30.0 0.0.0.255 any range 135 139
+ deny tcp 192.168.30.0 0.0.0.255 any eq 445
+ deny ip any any
+exit
+
+! Apply ACLs to VLAN interfaces
+interface Vlan10
+ ip access-group ADMIN_TO_ENG out
+ ip access-group ADMIN_TO_HR out
+ ip access-group INTERNET_OUT out
+exit
+
+interface Vlan20
+ ip access-group ENG_TO_ADMIN out
+ ip access-group INTERNET_OUT out
+exit
+
+interface Vlan30
+ ip access-group HR_TO_ADMIN out
+ ip access-group INTERNET_OUT out
+exit
+
+interface Vlan99
+ ip access-group GUEST_RESTRICTED in
+ ip access-group INTERNET_OUT out
+exit
+
+! Configure DHCP Snooping
+ip dhcp snooping
+ip dhcp snooping vlan 10,20,30,99
+ip dhcp snooping information option
+
+! Configure DHCP snooping on interfaces
+interface GigabitEthernet0/1
+ ip dhcp snooping trust
+exit
+
+interface GigabitEthernet0/2
+ ip dhcp snooping trust
+exit
+
+interface GigabitEthernet0/3
+ ip dhcp snooping trust
+exit
+
+interface GigabitEthernet0/4
+ ip dhcp snooping trust
+exit
+
+interface GigabitEthernet0/5
+ ip dhcp snooping trust
+exit
+
+! Configure Dynamic ARP Inspection
+ip arp inspection vlan 10,20,30,99
+
+interface GigabitEthernet0/1
+ ip arp inspection trust
+exit
+
+interface GigabitEthernet0/2
+ ip arp inspection trust
+exit
+
+interface GigabitEthernet0/3
+ ip arp inspection trust
+exit
+
+interface GigabitEthernet0/4
+ ip arp inspection trust
+exit
+
+interface GigabitEthernet0/5
+ ip arp inspection trust
+exit
+
+! Configure VTP
+vtp version 2
+vtp mode server
+vtp domain ENTERPRISE
+vtp password cisco123
+vtp pruning
+
+! Configure Spanning Tree
+spanning-tree mode rapid-pvst
+spanning-tree vlan 1 priority 4096
+spanning-tree vlan 10 priority 4096
+spanning-tree vlan 20 priority 4096
+spanning-tree vlan 30 priority 4096
+spanning-tree vlan 99 priority 4096
+spanning-tree vlan 100 priority 4096
+
+! Configure Management Access
+line vty 0 15
+ access-class MGMT_ACCESS in
+ login local
+ transport input ssh
+exit
+
+line con 0
+ logging synchronous
+ login local
+exit
+
+! Configure SSH
+ip domain-name enterprise.local
+crypto key generate rsa modulus 2048
+username admin privilege 15 secret cisco123
+
+! Save Configuration
+end
+write memory

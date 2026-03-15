@@ -1,0 +1,356 @@
+! ==========================================================
+! Enterprise Network - DHCP and DNS Server Configuration
+! Windows Server 2019 / Linux BIND Configuration
+! ==========================================================
+
+! ==========================================================
+! Windows DHCP Server Configuration
+! ==========================================================
+
+! PowerShell Commands for DHCP Configuration
+
+# Install DHCP Server Role
+Install-WindowsFeature -Name DHCP -IncludeManagementTools
+
+# Add DHCP Server to AD (if domain joined)
+Add-DhcpServerInDC
+
+# Create DHCP Scopes
+Add-DhcpServerv4Scope -Name "Administration" -StartRange 192.168.10.100 -EndRange 192.168.10.200 -SubnetMask 255.255.255.0 -Description "Administration Department"
+
+Add-DhcpServerv4Scope -Name "Engineering" -StartRange 192.168.20.100 -EndRange 192.168.20.200 -SubnetMask 255.255.255.0 -Description "Engineering Department"
+
+Add-DhcpServerv4Scope -Name "Human Resources" -StartRange 192.168.30.100 -EndRange 192.168.30.200 -SubnetMask 255.255.255.0 -Description "HR Department"
+
+Add-DhcpServerv4Scope -Name "Guest Network" -StartRange 192.168.99.100 -EndRange 192.168.99.200 -SubnetMask 255.255.255.0 -Description "Guest Access"
+
+# Configure Scope Options for Administration VLAN
+Set-DhcpServerv4OptionValue -ScopeId 192.168.10.0 -DnsServer 192.168.10.20 -Router 192.168.10.1 -DomainName "enterprise.local" -LeaseDuration 8.00:00:00
+
+# Configure Scope Options for Engineering VLAN
+Set-DhcpServerv4OptionValue -ScopeId 192.168.20.0 -DnsServer 192.168.10.20 -Router 192.168.20.1 -DomainName "enterprise.local" -LeaseDuration 8.00:00:00
+
+# Configure Scope Options for HR VLAN
+Set-DhcpServerv4OptionValue -ScopeId 192.168.30.0 -DnsServer 192.168.10.20 -Router 192.168.30.1 -DomainName "enterprise.local" -LeaseDuration 8.00:00:00
+
+# Configure Scope Options for Guest VLAN
+Set-DhcpServerv4OptionValue -ScopeId 192.168.99.0 -DnsServer 8.8.8.8 -Router 192.168.99.1 -DomainName "guest.enterprise.local" -LeaseDuration 2.00:00:00
+
+# Configure DHCP Failover (if using secondary server)
+Add-DhcpServerv4Failover -Name "Primary-Failover" -PartnerServer "dc02.enterprise.local" -SharedSecret "StrongPassword123" -MaxClientLeadTime 2:00:00 -AutoStateTransition $true -Force
+
+# Configure DHCP Reservations for Critical Servers
+Add-DhcpServerv4Reservation -ScopeId 192.168.10.0 -IPAddress 192.168.10.50 -ClientId 00-15-5D-01-23-45 -Description "File Server"
+Add-DhcpServerv4Reservation -ScopeId 192.168.20.0 -IPAddress 192.168.20.50 -ClientId 00-15-5D-01-23-46 -Description "Build Server"
+Add-DhcpServerv4Reservation -ScopeId 192.168.30.0 -IPAddress 192.168.30.50 -ClientId 00-15-5D-01-23-47 -Description "HR Database Server"
+
+# Configure Dynamic DNS Updates
+Set-DhcpServerv4OptionValue -ComputerName "dc01.enterprise.local" -DnsDynamicUpdate Always
+Set-DhcpServerv4OptionValue -ComputerName "dc01.enterprise.local" -DnsUpdateProtection $false
+
+! ==========================================================
+! Windows DNS Server Configuration
+! ==========================================================
+
+# Install DNS Server Role
+Install-WindowsFeature -Name DNS -IncludeManagementTools
+
+# Create Primary Forward Lookup Zone
+Add-DnsServerPrimaryZone -Name "enterprise.local" -ReplicationScope Forest -DynamicUpdate Secure
+
+# Create Reverse Lookup Zones
+Add-DnsServerPrimaryZone -NetworkId "192.168.10.0/24" -ReplicationScope Forest -DynamicUpdate Secure
+Add-DnsServerPrimaryZone -NetworkId "192.168.20.0/24" -ReplicationScope Forest -DynamicUpdate Secure
+Add-DnsServerPrimaryZone -NetworkId "192.168.30.0/24" -ReplicationScope Forest -DynamicUpdate Secure
+Add-DnsServerPrimaryZone -NetworkId "192.168.99.0/24" -ReplicationScope Forest -DynamicUpdate Secure
+
+# Create A Records for Servers
+Add-DnsServerResourceRecordA -Name "dc01" -ZoneName "enterprise.local" -IPv4Address 192.168.10.10
+Add-DnsServerResourceRecordA -Name "dns01" -ZoneName "enterprise.local" -IPv4Address 192.168.10.20
+Add-DnsServerResourceRecordA -Name "fileserver" -ZoneName "enterprise.local" -IPv4Address 192.168.10.50
+Add-DnsServerResourceRecordA -Name "buildserver" -ZoneName "enterprise.local" -IPv4Address 192.168.20.50
+Add-DnsServerResourceRecordA -Name "hrdb" -ZoneName "enterprise.local" -IPv4Address 192.168.30.50
+
+# Create CNAME Records
+Add-DnsServerResourceRecordCName -Name "www" -ZoneName "enterprise.local" -HostNameAlias "fileserver.enterprise.local"
+Add-DnsServerResourceRecordCName -Name "mail" -ZoneName "enterprise.local" -HostNameAlias "dc01.enterprise.local"
+
+# Create MX Record
+Add-DnsServerResourceRecordMX -Name "@" -ZoneName "enterprise.local" -MailExchange "mail.enterprise.local" -Preference 10
+
+# Configure DNS Forwarders
+Add-DnsServerForwarder -IPAddress 8.8.8.8,8.8.4.4 -PassThru
+
+# Configure DNSSEC Validation
+Set-DnsServerSetting -ComputerName "dns01.enterprise.local" -EnableDnsSecValidation $true
+
+# Configure DNS Response Rate Limiting
+Set-DnsServerSetting -ComputerName "dns01.enterprise.local" -ResponseRateLimitEnabled $true -ResponseRateLimitPerClient 5 -ResponseRateLimitWindow 5
+
+! ==========================================================
+! Linux BIND DNS Configuration (Alternative)
+! ==========================================================
+
+# /etc/named.conf
+options {
+    directory "/var/named";
+    forwarders { 8.8.8.8; 8.8.4.4; };
+    allow-query { any; };
+    recursion yes;
+    dnssec-validation auto;
+    listen-on port 53 { 192.168.10.20; 127.0.0.1; };
+    allow-transfer { none; };
+    version "not disclosed";
+};
+
+zone "enterprise.local" IN {
+    type master;
+    file "enterprise.local.zone";
+    allow-update { none; };
+};
+
+zone "10.168.192.in-addr.arpa" IN {
+    type master;
+    file "192.168.10.rev";
+    allow-update { none; };
+};
+
+zone "20.168.192.in-addr.arpa" IN {
+    type master;
+    file "192.168.20.rev";
+    allow-update { none; };
+};
+
+zone "30.168.192.in-addr.arpa" IN {
+    type master;
+    file "192.168.30.rev";
+    allow-update { none; };
+};
+
+zone "99.168.192.in-addr.arpa" IN {
+    type master;
+    file "192.168.99.rev";
+    allow-update { none; };
+};
+
+# /var/named/enterprise.local.zone
+$TTL 86400
+@   IN  SOA ns1.enterprise.local. admin.enterprise.local. (
+        2024031501  ; Serial
+        3600        ; Refresh
+        1800        ; Retry
+        604800      ; Expire
+        86400 )     ; Minimum TTL
+
+; Name servers
+@       IN  NS  ns1.enterprise.local.
+ns1     IN  A   192.168.10.20
+
+; A records
+dc01    IN  A   192.168.10.10
+dns01   IN  A   192.168.10.20
+fileserver IN A 192.168.10.50
+buildserver IN A 192.168.20.50
+hrdb    IN  A   192.168.30.50
+
+; CNAME records
+www     IN  CNAME   fileserver.enterprise.local.
+mail    IN  CNAME   dc01.enterprise.local.
+
+; MX record
+@       IN  MX  10  mail.enterprise.local.
+
+# /var/named/192.168.10.rev
+$TTL 86400
+@   IN  SOA ns1.enterprise.local. admin.enterprise.local. (
+        2024031501  ; Serial
+        3600        ; Refresh
+        1800        ; Retry
+        604800      ; Expire
+        86400 )     ; Minimum TTL
+
+; PTR records
+10      IN  PTR dc01.enterprise.local.
+20      IN  PTR dns01.enterprise.local.
+50      IN  PTR fileserver.enterprise.local.
+
+! ==========================================================
+! Linux DHCP Server Configuration (Alternative)
+! ==========================================================
+
+# /etc/dhcp/dhcpd.conf
+ddns-update-style interim;
+ddns-updates on;
+ddns-domainname "enterprise.local";
+ignore client-updates;
+authoritative;
+
+# Key for DNS updates
+key DHCP_UPDATER {
+    algorithm HMAC-MD5;
+    secret "YourBase64EncodedSecretKey";
+}
+
+# Zone declarations for dynamic DNS updates
+zone enterprise.local. {
+    primary 192.168.10.20;
+    key DHCP_UPDATER;
+}
+
+zone 10.168.192.in-addr.arpa. {
+    primary 192.168.10.20;
+    key DHCP_UPDATER;
+}
+
+# Global options
+default-lease-time 28800;
+max-lease-time 43200;
+option domain-name-servers 192.168.10.20;
+option domain-name "enterprise.local";
+
+# Administration subnet
+subnet 192.168.10.0 netmask 255.255.255.0 {
+    range 192.168.10.100 192.168.10.200;
+    option routers 192.168.10.1;
+    option broadcast-address 192.168.10.255;
+    default-lease-time 28800;
+    max-lease-time 43200;
+}
+
+# Engineering subnet
+subnet 192.168.20.0 netmask 255.255.255.0 {
+    range 192.168.20.100 192.168.20.200;
+    option routers 192.168.20.1;
+    option broadcast-address 192.168.20.255;
+    default-lease-time 28800;
+    max-lease-time 43200;
+}
+
+# HR subnet
+subnet 192.168.30.0 netmask 255.255.255.0 {
+    range 192.168.30.100 192.168.30.200;
+    option routers 192.168.30.1;
+    option broadcast-address 192.168.30.255;
+    default-lease-time 28800;
+    max-lease-time 43200;
+}
+
+# Guest subnet
+subnet 192.168.99.0 netmask 255.255.255.0 {
+    range 192.168.99.100 192.168.99.200;
+    option routers 192.168.99.1;
+    option broadcast-address 192.168.99.255;
+    option domain-name-servers 8.8.8.8;
+    option domain-name "guest.enterprise.local";
+    default-lease-time 7200;
+    max-lease-time 7200;
+}
+
+# Reservations for critical servers
+host fileserver {
+    hardware ethernet 00:15:5D:01:23:45;
+    fixed-address 192.168.10.50;
+}
+
+host buildserver {
+    hardware ethernet 00:15:5D:01:23:46;
+    fixed-address 192.168.20.50;
+}
+
+host hrdb {
+    hardware ethernet 00:15:5D:01:23:47;
+    fixed-address 192.168.30.50;
+}
+
+! ==========================================================
+! Service Configuration and Management
+! ==========================================================
+
+# Windows Service Management
+# Start DHCP service
+Start-Service -Name DHCPServer
+
+# Start DNS service
+Start-Service -Name DNS
+
+# Set services to automatic startup
+Set-Service -Name DHCPServer -StartupType Automatic
+Set-Service -Name DNS -StartupType Automatic
+
+# Linux Service Management
+# Start DHCP service
+systemctl start dhcpd
+systemctl enable dhcpd
+
+# Start DNS service
+systemctl start named
+systemctl enable named
+
+! ==========================================================
+! Monitoring and Troubleshooting
+! ==========================================================
+
+# Windows DHCP Commands
+Get-DhcpServerv4Scope
+Get-DhcpServerv4Lease -ScopeId 192.168.10.0
+Get-DhcpServerv4Statistics
+Get-DhcpServerv4Failover
+
+# Windows DNS Commands
+Get-DnsServerZone
+Get-DnsServerResourceRecord -ZoneName "enterprise.local"
+Clear-DnsServerCache
+Test-DnsServer -Name "enterprise.local" -Server 192.168.10.20
+
+# Linux BIND Commands
+named-checkzone enterprise.local /var/named/enterprise.local.zone
+named-checkconf
+rndc status
+rndc reload
+dig @192.168.10.20 enterprise.local
+nslookup dc01.enterprise.local 192.168.10.20
+
+# Log Monitoring
+# Windows DHCP logs
+Get-Content C:\Windows\System32\DHCP\DhcpSrvLog-*.log
+
+# Windows DNS logs
+Get-WinEvent -LogName "DNS Server"
+
+# Linux logs
+tail -f /var/log/messages
+tail -f /var/log/named.log
+tail -f /var/log/dhcpd.log
+
+! ==========================================================
+! Backup and Recovery
+! ==========================================================
+
+# Windows DHCP Backup
+Export-DhcpServer -ComputerName "dc01.enterprise.local" -File "C:\Backup\DHCPBackup.xml"
+
+# Windows DNS Backup
+Export-DnsServerZone -Name "enterprise.local" -FileName "C:\Backup\enterprise.local.dns"
+
+# Linux BIND Backup
+cp /etc/named.conf /backup/named.conf.backup
+cp /var/named/enterprise.local.zone /backup/enterprise.local.zone.backup
+
+! ==========================================================
+! Security Configuration
+! ==========================================================
+
+# Windows DHCP Security
+Set-DhcpServerv4OptionValue -ComputerName "dc01.enterprise.local" -Force
+Set-DhcpServerv4DnsSetting -ComputerName "dc01.enterprise.local" -DynamicUpdates Always -DeleteDnsRROnLeaseExpiry $True
+
+# Windows DNS Security
+Set-DnsServerSetting -ComputerName "dns01.enterprise.local" -EnableDnsSecValidation $true
+Set-DnsServerSetting -ComputerName "dns01.enterprise.local" -ResponseRateLimitEnabled $true
+
+# Linux BIND Security
+# Add to named.conf options
+allow-recursion { trusted; };
+allow-query { any; };
+version "not disclosed";
+recursion yes;

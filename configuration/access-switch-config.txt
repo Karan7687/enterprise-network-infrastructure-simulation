@@ -1,0 +1,421 @@
+! ==========================================================
+! Enterprise Network - Access Switch Configuration
+! Cisco 2960 Layer 2 Switches
+! ==========================================================
+
+! ==========================================================
+! Administration Access Switch Configuration
+! ==========================================================
+configure terminal
+hostname ADMIN-SWITCH
+enable secret cisco123
+service password-encryption
+banner motd ^C
+==================================================
+Administration Department Access Switch
+Unauthorized Access Prohibited
+==================================================
+^C
+
+! Configure NTP
+ntp server 192.168.10.20
+clock timezone EST -5
+
+! Configure Logging
+logging 192.168.10.20
+logging trap warnings
+service timestamps log datetime msec
+
+! Configure VLANs
+vlan 10
+ name ADMIN
+ description Administration Department
+exit
+
+vlan 999
+ name NATIVE
+ description Native VLAN for Trunk Links
+exit
+
+! Configure Uplink to Core Switch
+interface GigabitEthernet0/1
+ description Uplink to Core Switch
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,999
+ spanning-tree portfast trunk
+ no shutdown
+exit
+
+! Configure Access Ports for Admin Workstations
+interface range FastEthernet0/1-22
+ description Admin Workstations
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ switchport port-security aging time 120
+ switchport port-security aging type inactivity
+ spanning-tree portfast
+ ip dhcp snooping limit rate 100
+exit
+
+! Configure DHCP Snooping
+ip dhcp snooping
+ip dhcp snooping vlan 10
+ip dhcp snooping information option
+
+interface GigabitEthernet0/1
+ ip dhcp snooping trust
+exit
+
+! Configure Dynamic ARP Inspection
+ip arp inspection vlan 10
+
+interface GigabitEthernet0/1
+ ip arp inspection trust
+exit
+
+! Configure VTP
+vtp version 2
+vtp mode client
+vtp domain ENTERPRISE
+vtp password cisco123
+
+! Configure Spanning Tree
+spanning-tree mode rapid-pvst
+spanning-tree portfast bpduguard default
+
+! Configure Management Access
+line vty 0 15
+ login local
+ transport input ssh
+exit
+
+line con 0
+ logging synchronous
+ login local
+exit
+
+! Configure SSH
+ip domain-name enterprise.local
+crypto key generate rsa modulus 2048
+username admin privilege 15 secret cisco123
+
+! Save Configuration
+end
+write memory
+
+! ==========================================================
+! Engineering Access Switch Configuration
+! ==========================================================
+configure terminal
+hostname ENG-SWITCH
+enable secret cisco123
+service password-encryption
+banner motd ^C
+==================================================
+Engineering Department Access Switch
+Unauthorized Access Prohibited
+==================================================
+^C
+
+! Configure NTP
+ntp server 192.168.10.20
+clock timezone EST -5
+
+! Configure Logging
+logging 192.168.10.20
+logging trap warnings
+service timestamps log datetime msec
+
+! Configure VLANs
+vlan 20
+ name ENGINEERING
+ description Engineering Department
+exit
+
+vlan 999
+ name NATIVE
+ description Native VLAN for Trunk Links
+exit
+
+! Configure Uplink to Core Switch
+interface GigabitEthernet0/1
+ description Uplink to Core Switch
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 20,999
+ spanning-tree portfast trunk
+ no shutdown
+exit
+
+! Configure Access Ports for Engineering Workstations
+interface range FastEthernet0/1-22
+ description Engineering Workstations
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ switchport port-security aging time 120
+ switchport port-security aging type inactivity
+ spanning-tree portfast
+ ip dhcp snooping limit rate 100
+exit
+
+! Configure DHCP Snooping
+ip dhcp snooping
+ip dhcp snooping vlan 20
+ip dhcp snooping information option
+
+interface GigabitEthernet0/1
+ ip dhcp snooping trust
+exit
+
+! Configure Dynamic ARP Inspection
+ip arp inspection vlan 20
+
+interface GigabitEthernet0/1
+ ip arp inspection trust
+exit
+
+! Configure VTP
+vtp version 2
+vtp mode client
+vtp domain ENTERPRISE
+vtp password cisco123
+
+! Configure Spanning Tree
+spanning-tree mode rapid-pvst
+spanning-tree portfast bpduguard default
+
+! Configure Management Access
+line vty 0 15
+ login local
+ transport input ssh
+exit
+
+line con 0
+ logging synchronous
+ login local
+exit
+
+! Configure SSH
+ip domain-name enterprise.local
+crypto key generate rsa modulus 2048
+username admin privilege 15 secret cisco123
+
+! Save Configuration
+end
+write memory
+
+! ==========================================================
+! HR Access Switch Configuration
+! ==========================================================
+configure terminal
+hostname HR-SWITCH
+enable secret cisco123
+service password-encryption
+banner motd ^C
+==================================================
+Human Resources Department Access Switch
+Unauthorized Access Prohibited
+==================================================
+^C
+
+! Configure NTP
+ntp server 192.168.10.20
+clock timezone EST -5
+
+! Configure Logging
+logging 192.168.10.20
+logging trap warnings
+service timestamps log datetime msec
+
+! Configure VLANs
+vlan 30
+ name HR
+ description Human Resources Department
+exit
+
+vlan 999
+ name NATIVE
+ description Native VLAN for Trunk Links
+exit
+
+! Configure Uplink to Core Switch
+interface GigabitEthernet0/1
+ description Uplink to Core Switch
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 30,999
+ spanning-tree portfast trunk
+ no shutdown
+exit
+
+! Configure Access Ports for HR Workstations
+interface range FastEthernet0/1-22
+ description HR Workstations
+ switchport mode access
+ switchport access vlan 30
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ switchport port-security aging time 120
+ switchport port-security aging type inactivity
+ spanning-tree portfast
+ ip dhcp snooping limit rate 100
+exit
+
+! Configure DHCP Snooping
+ip dhcp snooping
+ip dhcp snooping vlan 30
+ip dhcp snooping information option
+
+interface GigabitEthernet0/1
+ ip dhcp snooping trust
+exit
+
+! Configure Dynamic ARP Inspection
+ip arp inspection vlan 30
+
+interface GigabitEthernet0/1
+ ip arp inspection trust
+exit
+
+! Configure VTP
+vtp version 2
+vtp mode client
+vtp domain ENTERPRISE
+vtp password cisco123
+
+! Configure Spanning Tree
+spanning-tree mode rapid-pvst
+spanning-tree portfast bpduguard default
+
+! Configure Management Access
+line vty 0 15
+ login local
+ transport input ssh
+exit
+
+line con 0
+ logging synchronous
+ login local
+exit
+
+! Configure SSH
+ip domain-name enterprise.local
+crypto key generate rsa modulus 2048
+username admin privilege 15 secret cisco123
+
+! Save Configuration
+end
+write memory
+
+! ==========================================================
+! Guest Access Switch Configuration
+! ==========================================================
+configure terminal
+hostname GUEST-SWITCH
+enable secret cisco123
+service password-encryption
+banner motd ^C
+==================================================
+Guest Network Access Switch
+Unauthorized Access Prohibited
+==================================================
+^C
+
+! Configure NTP
+ntp server 192.168.10.20
+clock timezone EST -5
+
+! Configure Logging
+logging 192.168.10.20
+logging trap warnings
+service timestamps log datetime msec
+
+! Configure VLANs
+vlan 99
+ name GUEST
+ description Guest Network Access
+exit
+
+vlan 999
+ name NATIVE
+ description Native VLAN for Trunk Links
+exit
+
+! Configure Uplink to Core Switch
+interface GigabitEthernet0/1
+ description Uplink to Core Switch
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 99,999
+ spanning-tree portfast trunk
+ no shutdown
+exit
+
+! Configure Access Ports for Guest Devices
+interface range FastEthernet0/1-22
+ description Guest Devices
+ switchport mode access
+ switchport access vlan 99
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ ip dhcp snooping limit rate 100
+exit
+
+! Configure DHCP Snooping
+ip dhcp snooping
+ip dhcp snooping vlan 99
+ip dhcp snooping information option
+
+interface GigabitEthernet0/1
+ ip dhcp snooping trust
+exit
+
+! Configure Dynamic ARP Inspection
+ip arp inspection vlan 99
+
+interface GigabitEthernet0/1
+ ip arp inspection trust
+exit
+
+! Configure VTP
+vtp version 2
+vtp mode client
+vtp domain ENTERPRISE
+vtp password cisco123
+
+! Configure Spanning Tree
+spanning-tree mode rapid-pvst
+spanning-tree portfast bpduguard default
+
+! Configure Management Access
+line vty 0 15
+ login local
+ transport input ssh
+exit
+
+line con 0
+ logging synchronous
+ login local
+exit
+
+! Configure SSH
+ip domain-name enterprise.local
+crypto key generate rsa modulus 2048
+username admin privilege 15 secret cisco123
+
+! Save Configuration
+end
+write memory

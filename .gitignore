@@ -1,0 +1,74 @@
+# Enterprise Network Project - Git Ignore File
+
+# Packet Tracer Files (large binary files)
+*.pkt
+*.pka
+*.pkz
+
+# Temporary Files
+*.tmp
+*.temp
+~*
+
+# Log Files
+*.log
+logs/
+
+# Backup Files
+*.bak
+*.backup
+backup/
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Configuration Files with Sensitive Data
+*_secrets.txt
+*_passwords.txt
+*_keys.txt
+
+# Test Results
+test_results/
+reports/
+
+# Documentation Build Files
+docs/_build/
+site/
+
+# Network Diagrams (if large)
+*.vsd
+*.visio
+*.drawio
+
+# Packet Capture Files
+*.pcap
+*.cap
+
+# Configuration Archives
+*.zip
+*.tar.gz
+*.rar
+
+# Certificates
+*.pem
+*.crt
+*.key
+*.p12
+
+# Database Files
+*.db
+*.sqlite
+*.mdb

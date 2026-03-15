@@ -1,0 +1,246 @@
+! ==========================================================
+! Enterprise Network - Edge Router Configuration
+! Cisco 4321 Router
+! ==========================================================
+
+! Basic Router Configuration
+configure terminal
+hostname EDGE-ROUTER
+enable secret cisco123
+service password-encryption
+banner motd ^C
+==================================================
+Enterprise Network Edge Router
+Unauthorized Access Prohibited
+==================================================
+^C
+
+! Configure NTP
+ntp server 192.168.10.20
+clock timezone EST -5
+
+! Configure Logging
+logging 192.168.10.20
+logging trap warnings
+service timestamps log datetime msec
+
+! Configure Interfaces
+interface GigabitEthernet0/0
+ description Connection to Core Switch
+ ip address 192.168.100.2 255.255.255.252
+ ip nat inside
+ ip ospf 1 area 0
+ ip ospf message-digest-key 1 md5 cisco123
+ no shutdown
+exit
+
+interface GigabitEthernet0/1
+ description Internet Connection
+ ip address 203.0.113.1 255.255.255.252
+ ip nat outside
+ no shutdown
+exit
+
+! Configure Loopback Interface for Router ID
+interface Loopback0
+ ip address 203.0.113.10 255.255.255.255
+ no shutdown
+exit
+
+! Configure OSPF Routing
+router ospf 1
+ router-id 203.0.113.10
+ log-adjacency-changes
+ passive-interface default
+ no passive-interface GigabitEthernet0/0
+ network 192.168.100.0 0.0.0.3 area 0
+ area 0 authentication message-digest
+ default-information originate metric-type 1
+exit
+
+! Configure Static Routes
+ip route 0.0.0.0 0.0.0.0 203.0.113.2
+
+! Configure NAT
+access-list 100 permit ip 192.168.10.0 0.0.0.255 any
+access-list 100 permit ip 192.168.20.0 0.0.0.255 any
+access-list 100 permit ip 192.168.30.0 0.0.0.255 any
+access-list 100 permit ip 192.168.99.0 0.0.0.255 any
+
+! Configure NAT overload (PAT)
+ip nat inside source list 100 interface GigabitEthernet0/1 overload
+
+! Configure NAT for static servers (if needed)
+! ip nat inside source static tcp 192.168.10.50 80 203.0.113.1 80 extendable
+
+! Configure External Access Control List
+ip access-list extended EXTERNAL_IN
+ description Control inbound traffic from Internet
+ permit tcp any host 203.0.113.1 eq 22
+ permit icmp any any echo-reply
+ permit icmp any any time-exceeded
+ permit icmp any any unreachable
+ deny ip any any log
+exit
+
+! Apply ACL to external interface
+interface GigabitEthernet0/1
+ ip access-group EXTERNAL_IN in
+exit
+
+! Configure Management Access Control
+ip access-list standard MGMT_ACCESS
+ permit 192.168.10.0 0.0.0.255
+ permit 192.168.100.0 0.0.0.255
+ deny any
+exit
+
+! Configure Line Access
+line vty 0 15
+ access-class MGMT_ACCESS in
+ login local
+ transport input ssh
+exit
+
+line con 0
+ logging synchronous
+ login local
+exit
+
+line aux 0
+ login local
+ transport input ssh
+exit
+
+! Configure SSH
+ip domain-name enterprise.local
+crypto key generate rsa modulus 2048
+username admin privilege 15 secret cisco123
+
+! Configure IP SLA for tracking
+ip sla 1
+ icmp-echo 8.8.8.8 source-ip 203.0.113.1
+ frequency 5
+ threshold 500
+timeout 1000
+exit
+
+ip sla schedule 1 life forever start-time now
+
+! Configure tracking
+track 1 ip sla 1 reachability
+ delay down 10 up 10
+
+! Configure floating static route
+ip route 0.0.0.0 0.0.0.0 203.0.113.2 200 track 1
+
+! Configure BGP for Internet (if required)
+! router bgp 65001
+!  bgp router-id 203.0.113.1
+!  neighbor 203.0.113.2 remote-as 64512
+!  neighbor 203.0.113.2 description ISP_BGP_PEER
+!  network 203.0.113.0 mask 255.255.255.252
+! exit
+
+! Configure QoS for Voice and Video (if needed)
+! class-map VOICE
+!  match dscp ef
+! exit
+! 
+! policy-map ENTERPRISE_QOS
+!  class VOICE
+!   priority percent 30
+!  class class-default
+!   fair-queue
+! exit
+! 
+! interface GigabitEthernet0/0
+!  service-policy output ENTERPRISE_QOS
+! exit
+
+! Configure SNMP for Monitoring
+snmp-server community public RO
+snmp-server community private RW
+snmp-server location "Data Center - Rack 1"
+snmp-server contact "Network Administrator"
+snmp-server host 192.168.10.20 version 2c public
+snmp-server enable traps
+
+! Configure Syslog
+logging trap debugging
+logging facility local7
+logging source-interface Loopback0
+
+! Configure NTP Authentication
+ntp authenticate
+ntp authentication-key 1 md5 ntpkey123
+ntp trusted-key 1
+
+! Configure Router Hardening
+no ip http server
+no ip http secure-server
+no ip finger
+no ip source-route
+no ip gratuitous-arps
+no cdp run
+
+! Configure Service Policies
+service tcp-keepalives-in
+service tcp-keepalives-out
+service timestamps debug datetime msec
+service timestamps log datetime msec
+
+! Configure Memory and CPU Thresholds
+memory reserve critical 100
+memory reserve minimum 200
+
+! Configure Buffer Tuning
+buffers small permanent 200
+buffers middle permanent 200
+buffers big permanent 200
+buffers verybig permanent 200
+buffers large permanent 200
+
+! Configure ACL Logging
+ip access-list extended EXTERNAL_IN
+ deny ip any any log
+exit
+
+! Save Configuration
+end
+write memory
+
+! ==========================================================
+! Verification Commands
+! ==========================================================
+
+! Show running configuration
+show running-config
+
+! Show interface status
+show ip interface brief
+show interfaces GigabitEthernet0/0
+show interfaces GigabitEthernet0/1
+
+! Show routing information
+show ip route
+show ip ospf neighbor
+show ip ospf database
+
+! Show NAT translations
+show ip nat translations
+show ip nat statistics
+
+! Show ACL information
+show access-lists
+show ip access-lists
+
+! Show system status
+show version
+show memory
+show processes cpu
+
+! Test connectivity
+ping 192.168.100.1
+ping 8.8.8.8
+traceroute 8.8.8.8
