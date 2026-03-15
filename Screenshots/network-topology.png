@@ -1,0 +1,25 @@
+# Network Topology Diagram Placeholder
+
+This is a placeholder for the network topology diagram.
+In a real implementation, this would show:
+
+- Core Layer 3 Switch connected to:
+  - Edge Router (Internet)
+  - Administration Access Switch
+  - Engineering Access Switch  
+  - HR Access Switch
+  - Guest Access Switch
+
+- Each Access Switch connected to:
+  - Department-specific PCs/Workstations
+  - Department servers (where applicable)
+
+- Servers in Administration VLAN:
+  - DHCP Server (192.168.10.10)
+  - DNS Server (192.168.10.20)
+
+The diagram would use standard network icons and show:
+- Physical connections between devices
+- VLAN assignments
+- IP addressing scheme
+- Internet cloud connection
